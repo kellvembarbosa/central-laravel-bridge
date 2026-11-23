@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
 final class Bridge
 {
     /** Versão do pacote, devolvida pelo /health. */
-    public const VERSION = '1.0.0';
+    public const VERSION = '1.1.0';
 
     public const PREFIX = 'central-api/v1';
 
@@ -36,6 +36,7 @@ final class Bridge
         'metrics' => ['metrics'],
         'invoices' => ['invoiceRequest', 'receiveInvoice'],
         'payment_events' => ['paymentEvent'],
+        'payment_notices' => ['paymentNotice'],
     ];
 
     /**
@@ -64,6 +65,7 @@ final class Bridge
                 Route::post('users/{ref}/unsuspend', [$c, 'unsuspend']);
                 Route::post('invoices', [$c, 'receiveInvoice']);
                 Route::post('payment-events', [$c, 'paymentEvent']);
+                Route::post('payment-notices', [$c, 'paymentNotice']);
                 // Qualquer outro caminho/método: 404 `not_found`, depois da assinatura.
                 Route::any('{any?}', [$c, 'notFound'])->where('any', '.*');
             });

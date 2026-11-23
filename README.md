@@ -18,12 +18,12 @@ No `composer.json` do produto:
 
 ```json
 {
-    "repositories": [
-        { "type": "vcs", "url": "https://github.com/kellvembarbosa/central-laravel-bridge" }
-    ],
-    "require": {
-        "central/bridge-laravel": "^1.0"
-    }
+  "repositories": [
+    { "type": "vcs", "url": "https://github.com/kellvembarbosa/central-laravel-bridge" }
+  ],
+  "require": {
+    "central/bridge-laravel": "^1.1"
+  }
 }
 ```
 
@@ -49,13 +49,13 @@ CENTRAL_BRIDGE_ALLOWED_IPS=    # IPs da Central separados por vírgula; vazio = 
 CENTRAL_URL=https://central.exemplo.com
 ```
 
-| Variável | Significado |
-|---|---|
-| `CENTRAL_BRIDGE_ENABLED` | `true` liga as rotas. Desligada, toda rota responde 404 `not_found`. |
-| `CENTRAL_BRIDGE_TOKEN` | Token do produto. Assina tudo, nos dois sentidos. |
-| `CENTRAL_BRIDGE_PRODUCT` | Slug do produto na Central. O `/health` devolve este valor. |
-| `CENTRAL_BRIDGE_ALLOWED_IPS` | IPs autorizados. Vazio = qualquer IP. |
-| `CENTRAL_URL` | URL base da Central (só para o `CentralClient`). |
+| Variável                     | Significado                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------------- |
+| `CENTRAL_BRIDGE_ENABLED`     | `true` liga as rotas. Desligada, toda rota responde 404 `not_found`.         |
+| `CENTRAL_BRIDGE_TOKEN`       | Token do produto. Assina tudo, nos dois sentidos.                            |
+| `CENTRAL_BRIDGE_PRODUCT`     | Slug do produto na Central. O `/health` devolve este valor.                  |
+| `CENTRAL_BRIDGE_ALLOWED_IPS` | IPs autorizados. Vazio = qualquer IP.                                        |
+| `CENTRAL_URL`                | URL base da Central (só para o `CentralClient`).                             |
 | `CENTRAL_BRIDGE_CACHE_STORE` | Opcional: store do cache que guarda a idempotência (padrão: o store padrão). |
 
 `config/central-bridge.php` — aponte para a sua classe de handlers:
@@ -100,7 +100,7 @@ retira do grupo `web` mesmo sendo chamado em `routes/web.php`). Não chame em
   respostas com status < 500 são guardadas.
 - **Sanitizador**: toda resposta 200 perde as chaves cujo nome contenha
   `password, senha, hash, token, secret, segredo, document, documento, cpf,
-  cnpj, remember, recovery` (só `taker.document` em `invoice-request` fica).
+cnpj, remember, recovery` (só `taker.document` em `invoice-request` fica).
 - Exceção não tratada no handler → 500 `internal_error` sem detalhe; a
   exceção vai para o `report()` do Laravel (seu log/Sentry).
 
@@ -116,18 +116,19 @@ de/para o snake_case do fio e valida a entrada (422 `validation_failed`).
 Datas: string ISO-8601 ou `DateTimeInterface`/Carbon. `ref`/`userRef` podem
 ser inteiros (viram texto no fio).
 
-| Capacidade (`/health`) | Método(s) |
-|---|---|
-| `payment_owner` | `paymentOwner(string $provider, string $paymentId): array` |
-| `subscriptions` | `subscriptions(?string $status, int $page, int $perPage): array` |
-| `users_search` | `searchUsers(string $query, int $page, int $perPage): array` |
-| `user_detail` | `findUser(string $ref): ?array` |
-| `change_plan` | `changePlan(string $ref, array $change, string $actor): void` |
-| `password_reset` | `sendPasswordReset(string $ref, string $actor): void` |
-| `suspend` | `suspend(string $ref, string $reason, string $actor): void` **e** `unsuspend(string $ref, string $reason, string $actor): void` |
-| `metrics` | `metrics(string $from, string $to): array` |
-| `invoices` | `invoiceRequest(string $provider, string $paymentId): array` **e** `receiveInvoice(array $delivery, string $actor): void` |
-| `payment_events` | `paymentEvent(array $event, string $actor): void` |
+| Capacidade (`/health`) | Método(s)                                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `payment_owner`        | `paymentOwner(string $provider, string $paymentId): array`                                                                      |
+| `subscriptions`        | `subscriptions(?string $status, int $page, int $perPage): array`                                                                |
+| `users_search`         | `searchUsers(string $query, int $page, int $perPage): array`                                                                    |
+| `user_detail`          | `findUser(string $ref): ?array`                                                                                                 |
+| `change_plan`          | `changePlan(string $ref, array $change, string $actor): void`                                                                   |
+| `password_reset`       | `sendPasswordReset(string $ref, string $actor): void`                                                                           |
+| `suspend`              | `suspend(string $ref, string $reason, string $actor): void` **e** `unsuspend(string $ref, string $reason, string $actor): void` |
+| `metrics`              | `metrics(string $from, string $to): array`                                                                                      |
+| `invoices`             | `invoiceRequest(string $provider, string $paymentId): array` **e** `receiveInvoice(array $delivery, string $actor): void`       |
+| `payment_events`       | `paymentEvent(array $event, string $actor): void`                                                                               |
+| `payment_notices`      | `paymentNotice(array $notice, string $actor): void` (Pix, recuperação e recibo; ver abaixo)                                     |
 
 `$actor` é o e-mail de quem pediu na Central (`X-Central-Actor`). Usuário
 inexistente: `throw BridgeError::notFound();` (ou `return null` no
@@ -364,6 +365,27 @@ Regra:
 - `subscription.ended`: **não revogue** — o acesso vale até `accessUntil`.
 - Plano avulso não tem aviso de vencimento: o produto encerra pelo relógio
   (`now() >= access_until`).
+
+### Pix, recuperação e recibo (`paymentNotice`, desde 1.1.0)
+
+Quando o produto escolhe o canal **Bridge** em Produto → Checkout → "Pix,
+recuperação e recibo" (no canal **e-mail** a própria Central envia), a
+Central chama `POST payment-notices` com a mensagem **já montada** pelos
+modelos dela (curingas `{{first_name}}`, `{{pix_code}}`, `{{payment_url}}`…):
+
+```php
+public function paymentNotice(array $notice, string $actor): void
+{
+    // $notice['type']: payment.created (step 0) | payment.reminder (step 1..n) | payment.confirmed
+    Mail::raw($notice['message']['text'], fn ($m) => $m
+        ->to($notice['payment']['customer']['email'])
+        ->subject($notice['message']['subject']));
+    // opcional: $notice['payment']['pix']['qrCodeImageUrl'] / $notice['payment']['checkoutUrl']
+}
+```
+
+Não mexa no acesso aqui (isso é `paymentEvent`). Idempotente por
+`$notice['id']`; exceção faz a Central tentar de novo algumas vezes.
 
 ## Cliente da Central (produto → Central)
 

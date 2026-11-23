@@ -101,4 +101,36 @@ class ConformanceTest extends TestCase
         }
         $this->assertSame([], FullHandlers::callsTo('paymentEvent'));
     }
+
+    public function test_payment_notice_vectors_parse_and_reach_the_handler(): void
+    {
+        $v = self::vectors('payment_event.json');
+
+        foreach (['notice', 'reminder'] as $name) {
+            $this->assertSame($v["{$name}_parsed"], Wire::parsePaymentNotice($v["{$name}_wire"]), $name);
+            $this->write('/central-api/v1/payment-notices', $v["{$name}_wire"], $v["{$name}_wire"]['id'])
+                ->assertOk()->assertExactJson(['ok' => true]);
+            $call = FullHandlers::callsTo('paymentNotice');
+            $this->assertEquals([$v["{$name}_parsed"], self::ACTOR], end($call)[1], $name);
+        }
+    }
+
+    public function test_invalid_payment_notices_answer_422(): void
+    {
+        $invalid = self::vectors('payment_event.json')['invalid_notices'];
+        $this->assertNotEmpty($invalid);
+
+        foreach ($invalid as $i => $case) {
+            try {
+                Wire::parsePaymentNotice($case['wire']);
+                $this->fail("{$case['why']}: deveria falhar");
+            } catch (BridgeError $error) {
+                $this->assertSame('validation_failed', $error->errorCode, $case['why']);
+            }
+
+            $response = $this->write('/central-api/v1/payment-notices', $case['wire'], "invalid-notice-{$i}");
+            $this->assertBridgeError($response, 422, 'validation_failed');
+        }
+        $this->assertSame([], FullHandlers::callsTo('paymentNotice'));
+    }
 }

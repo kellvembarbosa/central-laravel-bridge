@@ -152,4 +152,9 @@ class FullHandlers
     {
         $this->record(__FUNCTION__, func_get_args());
     }
+
+    public function paymentNotice(array $notice, string $actor): void
+    {
+        $this->record(__FUNCTION__, func_get_args());
+    }
 }

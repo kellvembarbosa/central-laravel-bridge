@@ -18,6 +18,9 @@ final class Wire
         'payment.paid', 'payment.refunded', 'payment.expired', 'subscription.renewed', 'subscription.ended',
     ];
 
+    /** Mensagens ao comprador (§10.7, `POST payment-notices`). */
+    public const PAYMENT_NOTICE_TYPES = ['payment.created', 'payment.reminder', 'payment.confirmed'];
+
     private const INTERVALS = ['day', 'week', 'month', 'year', 'lifetime'];
 
     private const PAYMENT_STATUSES = ['pending', 'paid', 'expired', 'refunded', 'failed'];
@@ -345,6 +348,36 @@ final class Wire
             'subscription' => $sub === null ? null : [
                 'status' => self::str($sub, 'status', 'subscription.'),
                 'currentPeriodEnd' => self::strOrNull($sub, 'current_period_end', 'subscription.'),
+            ],
+        ];
+    }
+
+    /**
+     * Corpo de `POST payment-notices` (§10.7) já decodificado: mensagem pronta
+     * para o comprador (Pix na hora, lembrete de recuperação ou recibo).
+     * Lança 422 `validation_failed`.
+     */
+    public static function parsePaymentNotice(array $body): array
+    {
+        $type = self::str($body, 'type', '');
+        if (! in_array($type, self::PAYMENT_NOTICE_TYPES, true)) {
+            self::invalid('type');
+        }
+        $step = self::int($body, 'step', '');
+        if ($step < 0) {
+            self::invalid('step');
+        }
+        $message = self::obj($body['message'] ?? null, 'message');
+
+        return [
+            'id' => self::str($body, 'id', ''),
+            'type' => $type,
+            'step' => $step,
+            'occurredAt' => self::str($body, 'occurred_at', ''),
+            'payment' => self::parsePaymentRecord($body['payment'] ?? null),
+            'message' => [
+                'subject' => self::str($message, 'subject', 'message.'),
+                'text' => self::str($message, 'text', 'message.'),
             ],
         ];
     }

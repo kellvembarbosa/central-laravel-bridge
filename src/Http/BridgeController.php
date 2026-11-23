@@ -165,6 +165,16 @@ class BridgeController
         });
     }
 
+    public function paymentNotice(Request $request): JsonResponse
+    {
+        return $this->write($request, function (string $actor) use ($request) {
+            $this->need('paymentNotice');
+            $this->call('paymentNotice', Wire::parsePaymentNotice(Wire::jsonObject($request->getContent())), $actor);
+
+            return ['ok' => true];
+        });
+    }
+
     public function notFound(): JsonResponse
     {
         return $this->error(new BridgeError('not_found'));
