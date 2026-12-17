@@ -133,9 +133,9 @@ class BridgeTest extends TestCase
 
     public function test_health_announces_every_capability(): void
     {
-        $this->assertSame('1.1.0', Bridge::VERSION);
+        $this->assertSame('1.2.0', Bridge::VERSION);
         $this->central('GET', self::HEALTH)->assertOk()->assertExactJson([
-            'version' => '1.1.0',
+            'version' => '1.2.0',
             'product' => 'demo',
             'capabilities' => [
                 'payment_owner', 'subscriptions', 'users_search', 'user_detail', 'change_plan',

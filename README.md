@@ -22,7 +22,7 @@ No `composer.json` do produto:
     { "type": "vcs", "url": "https://github.com/kellvembarbosa/central-laravel-bridge" }
   ],
   "require": {
-    "central/bridge-laravel": "^1.1"
+    "central/bridge-laravel": "^1.2"
   }
 }
 ```
@@ -402,7 +402,9 @@ $plans = $central->listPlans();
 
 $payment = $central->createPayment([
     'plan' => '30-dias',
-    'customer' => ['name' => $user->name, 'email' => $user->email],   // 'document' opcional
+    // 'document' opcional; 'phone' + 'ip' opcionais (desde 1.2.0): a Appmax só mostra
+    // o Pix inline com os dois, senão devolve checkoutUrl (página hospedada).
+    'customer' => ['name' => $user->name, 'email' => $user->email, 'phone' => $user->phone, 'ip' => request()->ip()],
     'productUserRef' => $user->id,
     'method' => 'pix',                       // 'pix' | 'card' | 'boleto' | null (padrão do gateway)
     'tracking' => ['utm_source' => 'google'],

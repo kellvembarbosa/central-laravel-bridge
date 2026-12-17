@@ -130,6 +130,12 @@ final class Wire
         if (! empty($input['customer']['document'])) {
             $customer['document'] = $input['customer']['document'];
         }
+        // Optional; a gateway that needs them (Appmax) charges Pix inline only with both.
+        foreach (['phone', 'ip'] as $key) {
+            if (! empty($input['customer'][$key])) {
+                $customer[$key] = (string) $input['customer'][$key];
+            }
+        }
 
         $wire = ['plan' => $input['plan'], 'customer' => $customer, 'product_user_ref' => (string) $input['productUserRef']];
         if (array_key_exists('method', $input)) {

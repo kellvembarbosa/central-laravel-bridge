@@ -122,6 +122,12 @@ class CentralClientTest extends TestCase
         ]);
         $client = $this->client();
 
+        // phone + ip go on the wire only when given (Appmax Pix inline).
+        $this->assertSame(
+            ['name' => 'Ana', 'email' => 'a@b.test', 'phone' => '51983655100', 'ip' => '203.0.113.9'],
+            \Central\Bridge\Wire::createPayment(['plan' => 'x', 'productUserRef' => 1, 'customer' => ['name' => 'Ana', 'email' => 'a@b.test', 'document' => null, 'phone' => '51983655100', 'ip' => '203.0.113.9']])['customer'],
+        );
+
         $error = $this->catch(fn () => $client->createPayment(
             ['plan' => 'x', 'customer' => ['name' => 'A', 'email' => 'x'], 'productUserRef' => '1'], 'k',
         ));
