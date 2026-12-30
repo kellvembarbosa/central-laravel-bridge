@@ -5,6 +5,7 @@ namespace Central\Bridge\Tests;
 use Central\Bridge\CentralApiError;
 use Central\Bridge\CentralClient;
 use Central\Bridge\Signature;
+use Central\Bridge\Wire;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -106,6 +107,34 @@ class CentralClientTest extends TestCase
             'tracking' => ['utm_source' => 'google'],
         ], json_decode($sent[1]->body(), true));
         $this->assertSigned($sent[2], 'GET', '/api/v1/payments/'.$v['payment_wire']['id']);
+    }
+
+    public function test_short_links_map_the_vectors_and_sign_every_method(): void
+    {
+        $v = self::vectors('short_link.json');
+        $path = '/api/v1/short-links/'.$v['link_wire']['id'];
+        Http::fake([
+            '*short-links?*' => Http::response(['data' => [$v['link_wire']], 'meta' => ['total' => 26, 'currentPage' => 2, 'lastPage' => 2]]),
+            '*' => Http::response(['data' => $v['link_wire'] + ['stats_at' => null, 'periods' => $v['periods']]]),
+        ]);
+        $client = $this->client();
+
+        $this->assertSame($v['link_parsed'], $client->createShortLink($v['create_input'], 'k-1'));
+        $this->assertSame($v['link_parsed'], $client->updateShortLink($v['link_wire']['id'], $v['update_input']));
+        $this->assertSame($v['link_parsed'] + ['statsAt' => null, 'periods' => $v['periods']], $client->getShortLink($v['link_wire']['id']));
+        $this->assertSame(['links' => [$v['link_parsed']], 'total' => 26, 'currentPage' => 2, 'lastPage' => 2], $client->listShortLinks(2, 'a b'));
+        $client->deleteShortLink($v['link_wire']['id']);
+
+        $sent = array_column(Http::recorded()->all(), 0);
+        $this->assertSigned($sent[0], 'POST', '/api/v1/short-links');
+        $this->assertSigned($sent[1], 'PATCH', $path);
+        $this->assertSigned($sent[2], 'GET', $path);
+        $this->assertSigned($sent[3], 'GET', '/api/v1/short-links?page=2&product_user_ref=a%20b');
+        $this->assertSigned($sent[4], 'DELETE', $path);
+        $this->assertSame('k-1', $sent[0]->header('X-Idempotency-Key')[0]);
+        $this->assertFalse($sent[1]->hasHeader('X-Idempotency-Key'));
+        $this->assertSame([$v['create_wire'], $v['update_wire']], [json_decode($sent[0]->body(), true), json_decode($sent[1]->body(), true)]);
+        $this->assertSame(['expires_at' => '2027-01-31T23:59:59-03:00'], Wire::shortLink(['expiresAt' => new \DateTimeImmutable('2027-01-31T23:59:59-03:00')]));
     }
 
     public function test_central_errors_become_central_api_error(): void

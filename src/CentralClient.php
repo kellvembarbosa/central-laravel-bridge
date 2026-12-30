@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
- * Cliente da API da Central — faturação (§9) e checkout (§10): produto →
- * Central, assinado com o mesmo token e esquema da Bridge mais
+ * Cliente da API da Central — faturação (§9), checkout (§10) e links curtos (§11):
+ * produto → Central, assinado com o mesmo token e esquema da Bridge mais
  * `X-Central-Product`. Resolva pelo container: `app(CentralClient::class)`.
  */
 class CentralClient
@@ -101,6 +101,69 @@ class CentralClient
         $body = $this->json('GET', '/api/v1/payments/'.rawurlencode($id));
 
         return $this->parsed(fn () => Wire::parsePaymentRecord($body['data'] ?? null));
+    }
+
+    /**
+     * POST /api/v1/short-links — link curto com destino por aparelho (§11).
+     * Mesma chave + mesmo corpo devolve o mesmo link. Final já usado → `address_taken` (409).
+     *
+     * @param  array{target: string, androidTarget?: ?string, iosTarget?: ?string, address?: ?string, domain?: ?string, description?: ?string, password?: ?string, expiresAt?: \DateTimeInterface|string|null, productUserRef?: string|int|null}  $input
+     */
+    public function createShortLink(array $input, string $idempotencyKey): array
+    {
+        $body = $this->json('POST', '/api/v1/short-links', Wire::shortLink($input), $idempotencyKey);
+
+        return $this->parsed(fn () => Wire::parseShortLink($body['data'] ?? null));
+    }
+
+    /**
+     * GET /api/v1/short-links — 25 por página, do mais novo ao mais antigo. `clicks` pode ter até 15 minutos.
+     *
+     * @return array{links: list<array>, total: int, currentPage: int, lastPage: int}
+     */
+    public function listShortLinks(int $page = 1, string|int|null $productUserRef = null): array
+    {
+        $query = ['page' => $page] + ($productUserRef === null ? [] : ['product_user_ref' => (string) $productUserRef]);
+        $body = $this->json('GET', '/api/v1/short-links?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986));
+        $data = is_array($body['data'] ?? null) ? array_values($body['data']) : [];
+
+        return $this->parsed(fn () => [
+            'links' => array_map(Wire::parseShortLink(...), $data),
+            'total' => (int) ($body['meta']['total'] ?? count($data)),
+            'currentPage' => (int) ($body['meta']['currentPage'] ?? 1),
+            'lastPage' => (int) ($body['meta']['lastPage'] ?? 1),
+        ]);
+    }
+
+    /** GET /api/v1/short-links/{id} — com `statsAt` e os cliques por período (`periods`), lidos na hora. */
+    public function getShortLink(string $id): array
+    {
+        $body = $this->json('GET', '/api/v1/short-links/'.rawurlencode($id));
+
+        return $this->parsed(fn () => [
+            ...Wire::parseShortLink($body['data'] ?? null),
+            'statsAt' => $body['data']['stats_at'] ?? null,
+            'periods' => $body['data']['periods'] ?? [],
+        ]);
+    }
+
+    /**
+     * PATCH /api/v1/short-links/{id} — só o que for enviado muda. `null` em `androidTarget`, `iosTarget`
+     * ou `password` tira; os outros campos se trocam, não se apagam.
+     *
+     * @param  array{target?: string, androidTarget?: ?string, iosTarget?: ?string, address?: string, description?: string, password?: ?string, expiresAt?: \DateTimeInterface|string}  $changes
+     */
+    public function updateShortLink(string $id, array $changes): array
+    {
+        $body = $this->json('PATCH', '/api/v1/short-links/'.rawurlencode($id), Wire::shortLink($changes));
+
+        return $this->parsed(fn () => Wire::parseShortLink($body['data'] ?? null));
+    }
+
+    /** DELETE /api/v1/short-links/{id} — o link para de funcionar na hora e os cliques se perdem. */
+    public function deleteShortLink(string $id): void
+    {
+        $this->json('DELETE', '/api/v1/short-links/'.rawurlencode($id));
     }
 
     /* ---------------------------------------------------------------- */

@@ -148,6 +148,22 @@ final class Wire
         return $wire;
     }
 
+    /** Link curto (§11): chave ausente fica como está; `null` vai no fio e tira o valor. */
+    public static function shortLink(array $input): array
+    {
+        $wire = [];
+        foreach (['target' => 'target', 'androidTarget' => 'android_target', 'iosTarget' => 'ios_target', 'address' => 'address',
+            'domain' => 'domain', 'description' => 'description', 'password' => 'password', 'expiresAt' => 'expires_at',
+            'productUserRef' => 'product_user_ref'] as $key => $name) {
+            if (array_key_exists($key, $input)) {
+                $value = $input[$key];
+                $wire[$name] = $value instanceof \DateTimeInterface ? $value->format(DATE_ATOM) : ($value === null ? null : (string) $value);
+            }
+        }
+
+        return $wire;
+    }
+
     public static function issueInvoice(array $input): array
     {
         $taker = ['document' => $input['taker']['document'], 'name' => $input['taker']['name']];
@@ -281,6 +297,29 @@ final class Wire
             'badge' => self::strOrNull($o, 'badge', 'plan.'),
             'features' => $features,
             'sortOrder' => self::intOrNull($o, 'sort_order', 'plan.') ?? 0,
+        ];
+    }
+
+    public static function parseShortLink(mixed $wire): array
+    {
+        $o = self::obj($wire, 'short_link');
+        $p = 'short_link.';
+
+        return [
+            'id' => self::str($o, 'id', $p),
+            'link' => self::str($o, 'link', $p),
+            'address' => self::str($o, 'address', $p),
+            'domain' => self::strOrNull($o, 'domain', $p),
+            'target' => self::str($o, 'target', $p),
+            'androidTarget' => self::strOrNull($o, 'android_target', $p),
+            'iosTarget' => self::strOrNull($o, 'ios_target', $p),
+            'description' => self::strOrNull($o, 'description', $p),
+            'clicks' => self::int($o, 'clicks', $p),
+            'hasPassword' => self::bool($o, 'has_password', $p),
+            'blocked' => self::bool($o, 'blocked', $p),
+            'expiresAt' => self::strOrNull($o, 'expires_at', $p),
+            'productUserRef' => self::strOrNull($o, 'product_user_ref', $p),
+            'createdAt' => self::str($o, 'created_at', $p),
         ];
     }
 

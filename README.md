@@ -22,7 +22,7 @@ No `composer.json` do produto:
     { "type": "vcs", "url": "https://github.com/kellvembarbosa/central-laravel-bridge" }
   ],
   "require": {
-    "central/bridge-laravel": "^1.2"
+    "central/bridge-laravel": "^1.3"
   }
 }
 ```
@@ -412,6 +412,21 @@ $payment = $central->createPayment([
 // $payment['pix']['copyPaste'], $payment['pix']['qrCodeImageUrl'], $payment['checkoutUrl']
 
 $payment = $central->getPayment($payment['id']);   // status: pending|paid|expired|refunded|failed
+
+// Links curtos (contrato §11, desde 1.3.0): sempre do servidor, nunca do app.
+$link = $central->createShortLink([
+    'target' => 'https://seusite.com/app',
+    'androidTarget' => 'https://play.google.com/store/apps/details?id=com.seu.app',   // opcional
+    'iosTarget' => 'https://apps.apple.com/br/app/seu-app/id123456789',               // opcional
+    'address' => 'convite-da-ana',           // opcional: o final do link
+    'productUserRef' => $user->id,           // opcional: filtra a lista
+    // 'domain', 'description', 'password', 'expiresAt' (DateTime ou ISO)
+], "convite:{$user->id}");
+// $link['link'], $link['id'], $link['clicks']; final em uso → CentralApiError 'address_taken'
+$central->listShortLinks(page: 1, productUserRef: $user->id);   // ['links', 'total', 'currentPage', 'lastPage']
+$central->getShortLink($link['id'])['periods']['week'];         // cliques, navegadores, sistemas, países, origens
+$central->updateShortLink($link['id'], ['iosTarget' => null]);  // null tira; ausente fica como está
+$central->deleteShortLink($link['id']);
 
 // Faturação (contrato §9)
 $invoice = $central->issueInvoice([
