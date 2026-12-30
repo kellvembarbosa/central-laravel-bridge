@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
- * Cliente da API da Central — faturação (§9), checkout (§10) e links curtos (§11):
- * produto → Central, assinado com o mesmo token e esquema da Bridge mais
+ * Cliente da API da Central — faturação (§9), checkout (§10), links curtos (§11) e
+ * e-mails (§12): produto → Central, assinado com o mesmo token e esquema da Bridge mais
  * `X-Central-Product`. Resolva pelo container: `app(CentralClient::class)`.
  */
 class CentralClient
@@ -164,6 +164,21 @@ class CentralClient
     public function deleteShortLink(string $id): void
     {
         $this->json('DELETE', '/api/v1/short-links/'.rawurlencode($id));
+    }
+
+    /**
+     * POST /api/v1/emails — a Central envia o e-mail com o nome do produto (§12). `content` do anexo
+     * são os bytes do PDF. Não saiu → `email_failed` (502): tente de novo com a mesma chave, que
+     * nunca envia duas vezes o mesmo e-mail.
+     *
+     * @param  array{to: string, subject: string, html: string, text: string, replyTo?: ?string, attachments?: list<array{filename: string, content: string}>}  $input
+     * @return array{id: string, to: string, subject: string, status: string, sentAt: ?string}
+     */
+    public function sendEmail(array $input, string $idempotencyKey): array
+    {
+        $body = $this->json('POST', '/api/v1/emails', Wire::email($input), $idempotencyKey);
+
+        return $this->parsed(fn () => Wire::parseEmail($body['data'] ?? null));
     }
 
     /* ---------------------------------------------------------------- */

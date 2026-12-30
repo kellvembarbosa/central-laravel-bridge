@@ -137,6 +137,20 @@ class CentralClientTest extends TestCase
         $this->assertSame(['expires_at' => '2027-01-31T23:59:59-03:00'], Wire::shortLink(['expiresAt' => new \DateTimeImmutable('2027-01-31T23:59:59-03:00')]));
     }
 
+    public function test_an_email_maps_the_vectors_and_carries_the_key(): void
+    {
+        $v = self::vectors('email.json');
+        Http::fake(['*' => Http::response(['data' => $v['email_wire']], 201)]);
+
+        $this->assertSame($v['email_parsed'], $this->client()->sendEmail($v['send_input'], 'k-1'));
+
+        $sent = Http::recorded()->first()[0];
+        $this->assertSigned($sent, 'POST', '/api/v1/emails');
+        $this->assertSame('k-1', $sent->header('X-Idempotency-Key')[0]);
+        $this->assertSame($v['send_wire'], json_decode($sent->body(), true));
+        $this->assertSame(['to', 'subject', 'html', 'text'], array_keys(Wire::email(['to' => 'a', 'subject' => 'b', 'html' => 'c', 'text' => 'd'])));
+    }
+
     public function test_central_errors_become_central_api_error(): void
     {
         Http::fake([

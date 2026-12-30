@@ -164,6 +164,23 @@ final class Wire
         return $wire;
     }
 
+    /** E-mail (§12): o conteúdo de cada anexo entra em bytes e vai em base64. */
+    public static function email(array $input): array
+    {
+        $wire = ['to' => $input['to'], 'subject' => $input['subject'], 'html' => $input['html'], 'text' => $input['text']];
+        if (isset($input['replyTo'])) {
+            $wire['reply_to'] = $input['replyTo'];
+        }
+        if ($input['attachments'] ?? []) {
+            $wire['attachments'] = array_map(fn (array $file) => [
+                'filename' => $file['filename'],
+                'content' => base64_encode($file['content']),
+            ], array_values($input['attachments']));
+        }
+
+        return $wire;
+    }
+
     public static function issueInvoice(array $input): array
     {
         $taker = ['document' => $input['taker']['document'], 'name' => $input['taker']['name']];
@@ -320,6 +337,20 @@ final class Wire
             'expiresAt' => self::strOrNull($o, 'expires_at', $p),
             'productUserRef' => self::strOrNull($o, 'product_user_ref', $p),
             'createdAt' => self::str($o, 'created_at', $p),
+        ];
+    }
+
+    public static function parseEmail(mixed $wire): array
+    {
+        $o = self::obj($wire, 'email');
+        $p = 'email.';
+
+        return [
+            'id' => self::str($o, 'id', $p),
+            'to' => self::str($o, 'to', $p),
+            'subject' => self::str($o, 'subject', $p),
+            'status' => self::str($o, 'status', $p),
+            'sentAt' => self::strOrNull($o, 'sent_at', $p),
         ];
     }
 

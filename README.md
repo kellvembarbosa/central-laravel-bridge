@@ -22,7 +22,7 @@ No `composer.json` do produto:
     { "type": "vcs", "url": "https://github.com/kellvembarbosa/central-laravel-bridge" }
   ],
   "require": {
-    "central/bridge-laravel": "^1.3"
+    "central/bridge-laravel": "^1.4"
   }
 }
 ```
@@ -427,6 +427,17 @@ $central->listShortLinks(page: 1, productUserRef: $user->id);   // ['links', 'to
 $central->getShortLink($link['id'])['periods']['week'];         // cliques, navegadores, sistemas, países, origens
 $central->updateShortLink($link['id'], ['iosTarget' => null]);  // null tira; ausente fica como está
 $central->deleteShortLink($link['id']);
+
+// E-mails (contrato §12, desde 1.4.0): a Central envia com o nome do produto. Use numa fila.
+$central->sendEmail([
+    'to' => $user->email,
+    'subject' => 'Seu relatório está pronto',
+    'html' => $html,
+    'text' => $text,
+    'replyTo' => 'ola@seusite.com',                                          // opcional
+    'attachments' => [['filename' => 'relatorio.pdf', 'content' => $pdf]],   // opcional: bytes; até 3 PDFs, 10 MB
+], "relatorio:{$order->id}");
+// não saiu → CentralApiError 'email_failed': tente de novo com a mesma chave
 
 // Faturação (contrato §9)
 $invoice = $central->issueInvoice([
