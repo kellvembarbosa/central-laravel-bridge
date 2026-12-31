@@ -314,7 +314,15 @@ final class Wire
             'badge' => self::strOrNull($o, 'badge', 'plan.'),
             'features' => $features,
             'sortOrder' => self::intOrNull($o, 'sort_order', 'plan.') ?? 0,
+            'group' => isset($o['group']) ? self::planGroup($o['group']) : null,
         ];
+    }
+
+    private static function planGroup(mixed $wire): array
+    {
+        $o = self::obj($wire, 'plan.group');
+
+        return ['slug' => self::str($o, 'slug', 'plan.group.'), 'name' => self::str($o, 'name', 'plan.group.')];
     }
 
     public static function parseShortLink(mixed $wire): array

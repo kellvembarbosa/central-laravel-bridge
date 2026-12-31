@@ -22,7 +22,7 @@ No `composer.json` do produto:
     { "type": "vcs", "url": "https://github.com/kellvembarbosa/central-laravel-bridge" }
   ],
   "require": {
-    "central/bridge-laravel": "^1.4"
+    "central/bridge-laravel": "^1.5"
   }
 }
 ```
@@ -398,7 +398,7 @@ $central = app(CentralClient::class);   // montado com CENTRAL_URL, token e prod
 // Checkout (contrato §10): a Central é dona dos planos, preços e gateways.
 $plans = $central->listPlans();
 // [['slug', 'name', 'description', 'interval', 'intervalCount', 'recurring',
-//   'amountCents', 'originalAmountCents', 'currency', 'badge', 'features', 'sortOrder']]
+//   'amountCents', 'originalAmountCents', 'currency', 'badge', 'features', 'sortOrder', 'group' => ['slug', 'name'] ou null]]
 
 $payment = $central->createPayment([
     'plan' => '30-dias',
